@@ -1,0 +1,143 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Badminton Doubles Draw</title>
+  <link rel="stylesheet" href="{% static 'matches/style.css' %}">
+</head>
+<body>
+  <main class="page-shell">
+    <header class="site-header">
+      <p class="eyebrow">FPS BADMINTON</p>
+      <h1>Random Doubles Draw</h1>
+      <p>Get your players together and find out who is playing whom.</p>
+    </header>
+
+    {% if messages %}
+      <div class="notices" aria-live="polite">
+        {% for message in messages %}
+          <p class="notice notice-{{ message.tags }}">{{ message }}</p>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <section class="panel">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">READY TO PLAY?</p>
+          <h2>Make a doubles draw</h2>
+        </div>
+        <span class="count-pill">{{ players|length }} active players</span>
+      </div>
+
+      <p>You'll need at least four active players, with the total divisible by four.</p>
+
+      <div class="actions">
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="draw">
+          <button class="button button-primary" type="submit">Shuffle teams</button>
+        </form>
+      </div>
+
+      {% if error %}
+        <p class="alert" role="alert">{{ error }}</p>
+      {% endif %}
+    </section>
+
+    {% if matches %}
+      <section class="match-section">
+        <h2>Your matchups</h2>
+        <div class="match-grid">
+          {% for match in matches %}
+            <article class="match-card">
+              <p class="eyebrow">COURT {{ forloop.counter }}</p>
+              <div class="teams">
+                <div class="team">
+                  <span class="team-label">TEAM A</span>
+                  <strong>{{ match.team_one.0 }}</strong>
+                  <strong>{{ match.team_one.1 }}</strong>
+                </div>
+                <span class="versus">VS</span>
+                <div class="team team-right">
+                  <span class="team-label">TEAM B</span>
+                  <strong>{{ match.team_two.0 }}</strong>
+                  <strong>{{ match.team_two.1 }}</strong>
+                </div>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      </section>
+    {% elif draw_attempted %}
+      <p class="panel match-section">There aren't enough players for a full doubles match yet. Add at least four players; any unmatched players will appear in the waiting list.</p>
+    {% else %}
+      <p class="panel match-section">Your random matchups will appear here after you shuffle the teams.</p>
+    {% endif %}
+
+    {% if waiting %}
+      <section class="panel match-section">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">NEXT UP</p>
+            <h2>Waiting to play</h2>
+          </div>
+          <span class="count-pill">{{ waiting|length }} waiting</span>
+        </div>
+        <ul class="player-list waiting-list">
+          {% for player in waiting %}
+            <li class="waiting-player">{{ player }}</li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+
+    <div class="management-grid">
+      <section class="panel">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">CURRENT ROSTER</p>
+            <h2>Active players</h2>
+          </div>
+          <span class="count-pill">{{ players|length }}</span>
+        </div>
+
+        <ul class="player-list">
+          {% for player in players %}
+            <li class="player-row">
+              <span>{{ player }}</span>
+              <form method="post" class="remove-player-form">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="remove">
+                <input type="hidden" name="player_index" value="{{ forloop.counter0 }}">
+                <button
+                  class="button button-danger"
+                  type="submit"
+                  aria-label="Remove {{ player }} from your roster"
+                >
+                  Remove
+                </button>
+              </form>
+            </li>
+          {% empty %}
+            <li class="empty-roster">No players registered yet.</li>
+          {% endfor %}
+        </ul>
+      </section>
+
+      <section class="panel">
+        <p class="eyebrow">NEW PLAYER</p>
+        <h2>Add to the roster</h2>
+        <form class="registration-form" method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="add">
+          {{ form.as_p }}
+          <button class="button button-primary" type="submit">Add player</button>
+        </form>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
