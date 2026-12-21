@@ -6,6 +6,10 @@ from django.shortcuts import redirect, render
 from .forms import PlayerRegistrationForm
 
 
+def home(request):
+    return render(request, "matches/home.html")
+
+
 def draw_doubles(request):
     players = request.session.get("players", [])
     form = PlayerRegistrationForm()

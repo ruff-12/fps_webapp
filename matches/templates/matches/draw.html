@@ -9,8 +9,12 @@
 </head>
 <body>
   <main class="page-shell">
+    <nav class="page-nav" aria-label="Main navigation">
+      <a class="button button-secondary" href="{% url 'home' %}">Back to FPS Badminton</a>
+      <a class="button button-secondary" href="{% url 'round_robin' %}">Doubles Round-Robin Tournament</a>
+    </nav>
+
     <header class="site-header">
-      <p class="eyebrow">FPS BADMINTON</p>
       <h1>Random Doubles Draw</h1>
       <p>Get your players together and find out who is playing whom.</p>
     </header>

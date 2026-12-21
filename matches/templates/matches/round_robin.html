@@ -1,0 +1,266 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Organize a doubles round-robin badminton tournament.">
+  <title>Doubles Round-Robin Tournament | FPS Badminton</title>
+  <link rel="stylesheet" href="{% static 'matches/style.css' %}">
+</head>
+<body>
+  <main class="page-shell">
+    <nav class="page-nav" aria-label="Main navigation">
+      <a class="button button-secondary" href="{% url 'home' %}">FPS Badminton Home</a>
+      <a class="button button-secondary" href="{% url 'draw_doubles' %}">Random Doubles</a>
+    </nav>
+
+    <header class="site-header">
+      <p class="eyebrow">FPS BADMINTON TOURNAMENTS</p>
+      <h1>Doubles Round-Robin Tournament</h1>
+      <p>Every team plays every other team. Track best-of-three results and follow the standings.</p>
+    </header>
+
+    {% if messages %}
+      <div class="notices" aria-live="polite">
+        {% for message in messages %}
+          <p class="notice notice-{{ message.tags }}">{{ message }}</p>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    {% if error %}
+      <p class="alert tournament-alert" role="alert">{{ error }}</p>
+    {% endif %}
+
+    <section class="panel tournament-setup">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">TOURNAMENT ROSTER</p>
+          <h2>{% if rounds %}Teams{% else %}Add your teams{% endif %}</h2>
+        </div>
+        <span class="count-pill">{{ teams|length }} teams</span>
+      </div>
+
+      {% if not rounds %}
+        <p>Give each team a name and enter its two players. Add at least two teams to create the schedule.</p>
+        <form class="registration-form tournament-team-form" method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="add_team">
+          {{ team_form.as_p }}
+          <button class="button button-primary" type="submit">Add team</button>
+        </form>
+      {% else %}
+        <p>The fixtures are set. Reset them if you need to change teams or start the schedule again.</p>
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="reset">
+          <button class="button button-secondary" type="submit">Reset fixtures and results</button>
+        </form>
+      {% endif %}
+
+      <ul class="tournament-team-list">
+        {% for team in teams %}
+          <li class="tournament-team">
+            <div>
+              <strong>{{ team.team_name }}</strong>
+              <span>{{ team.player_one }} + {{ team.player_two }}</span>
+            </div>
+            {% if not rounds %}
+              <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="remove_team">
+                <input type="hidden" name="team_index" value="{{ forloop.counter0 }}">
+                <button
+                  class="button button-danger"
+                  type="submit"
+                  aria-label="Remove {{ team.team_name }}"
+                >
+                  Remove
+                </button>
+              </form>
+            {% endif %}
+          </li>
+        {% empty %}
+          <li class="empty-roster">No tournament teams yet.</li>
+        {% endfor %}
+      </ul>
+
+      {% if not rounds %}
+        {% if teams|length >= 2 %}
+          <form method="post" class="tournament-generate-form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="generate">
+            {{ schedule_form.as_p }}
+            <button class="button button-primary" type="submit">Generate round-robin schedule</button>
+          </form>
+        {% endif %}
+      {% endif %}
+    </section>
+
+    {% if rounds %}
+      <section class="tournament-standings panel">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">LIVE TABLE</p>
+            <h2>Standings</h2>
+          </div>
+          <span class="count-pill">{{ completed_matches }} / {{ scheduled_matches }} matches scored</span>
+        </div>
+        <p>Ranked by match wins, then point difference (points scored minus points conceded).</p>
+
+        {% if tournament_complete %}
+          <p class="tournament-winner">
+            {% if champions|length > 1 %}Tournament winners:{% else %}Tournament winner:{% endif %}
+            {% for champion in champions %}
+              {{ champion.team.team_name }}{% if not forloop.last %}, {% endif %}
+            {% endfor %}
+          </p>
+        {% else %}
+          <p class="tournament-pending">Score every match to determine the winner. Teams tied on both stats share a rank.</p>
+        {% endif %}
+
+        <div class="standings-table-wrap">
+          <table class="standings-table">
+            <thead>
+              <tr>
+                <th scope="col">Rank</th>
+                <th scope="col">Team</th>
+                <th scope="col">Wins</th>
+                <th scope="col">PF</th>
+                <th scope="col">PA</th>
+                <th scope="col">Diff</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in standings %}
+                <tr{% if tournament_complete and row.rank == 1 %} class="standing-winner"{% endif %}>
+                  <td>{{ row.rank }}</td>
+                  <th scope="row">{{ row.team.team_name }}</th>
+                  <td>{{ row.wins }}</td>
+                  <td>{{ row.points_for }}</td>
+                  <td>{{ row.points_against }}</td>
+                  <td>{{ row.point_difference }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="tournament-schedule">
+        <p class="eyebrow">ALL TEAMS PLAY EACH OTHER</p>
+        <h2>Match schedule</h2>
+        <p>Scheduled across {{ court_count }} court{{ court_count|pluralize }}.</p>
+        {% for round in rounds %}
+          <article class="round-card panel">
+            <h3>Round {{ round.number }}</h3>
+            {% if round.bye_team %}
+              <p class="bye-note"><strong>Bye:</strong> {{ round.bye_team.team_name }} rests this round.</p>
+            {% endif %}
+            {% regroup round.matches by slot_number as play_slots %}
+            {% for play_slot in play_slots %}
+              <section class="play-slot">
+                <h4>Time slot {{ play_slot.grouper }}</h4>
+                <div class="fixture-list">
+                  {% for match in play_slot.list %}
+                    <section class="fixture-card">
+                      <p class="court-label">Court {{ match.court_number }}</p>
+                      <div class="fixture-teams">
+                        <div>
+                          <strong>{{ match.team_one_data.team_name }}</strong>
+                          <span>{{ match.team_one_data.player_one }} + {{ match.team_one_data.player_two }}</span>
+                        </div>
+                        <span class="versus">VS</span>
+                        <div>
+                          <strong>{{ match.team_two_data.team_name }}</strong>
+                          <span>{{ match.team_two_data.player_one }} + {{ match.team_two_data.player_two }}</span>
+                        </div>
+                      </div>
+
+                      {% if match.scores %}
+                        <ul class="game-results">
+                          {% for score in match.scores %}
+                            <li>Game {{ forloop.counter }}: {{ score.0 }} - {{ score.1 }}</li>
+                          {% endfor %}
+                        </ul>
+                        {% if match.winner %}
+                          <p class="match-winner">Match winner: {{ match.winner.team_name }}</p>
+                        {% endif %}
+                      {% endif %}
+
+                      <details class="score-details" {% if not match.scores or match.score_form_invalid %}open{% endif %}>
+                        <summary>{% if match.scores %}Update score{% else %}Enter match score{% endif %}</summary>
+                        <form class="score-form" method="post">
+                          {% csrf_token %}
+                          <input type="hidden" name="action" value="save_score">
+                          <input type="hidden" name="round_index" value="{{ match.round_index }}">
+                          <input type="hidden" name="match_index" value="{{ match.match_index }}">
+                          {{ match.score_form.non_field_errors }}
+                          <div class="game-score-grid">
+                            <fieldset class="game-score-card">
+                              <legend>Game 1</legend>
+                              <div class="game-score-fields">
+                                <div class="score-entry">
+                                  <label for="{{ match.score_form.game_1_team_one.id_for_label }}">Team A</label>
+                                  {{ match.score_form.game_1_team_one }}
+                                  {{ match.score_form.game_1_team_one.errors }}
+                                </div>
+                                <span class="score-divider" aria-hidden="true">:</span>
+                                <div class="score-entry">
+                                  <label for="{{ match.score_form.game_1_team_two.id_for_label }}">Team B</label>
+                                  {{ match.score_form.game_1_team_two }}
+                                  {{ match.score_form.game_1_team_two.errors }}
+                                </div>
+                              </div>
+                            </fieldset>
+                            <fieldset class="game-score-card">
+                              <legend>Game 2</legend>
+                              <div class="game-score-fields">
+                                <div class="score-entry">
+                                  <label for="{{ match.score_form.game_2_team_one.id_for_label }}">Team A</label>
+                                  {{ match.score_form.game_2_team_one }}
+                                  {{ match.score_form.game_2_team_one.errors }}
+                                </div>
+                                <span class="score-divider" aria-hidden="true">:</span>
+                                <div class="score-entry">
+                                  <label for="{{ match.score_form.game_2_team_two.id_for_label }}">Team B</label>
+                                  {{ match.score_form.game_2_team_two }}
+                                  {{ match.score_form.game_2_team_two.errors }}
+                                </div>
+                              </div>
+                            </fieldset>
+                            <fieldset class="game-score-card">
+                              <legend>Game 3</legend>
+                              <div class="game-score-fields">
+                                <div class="score-entry">
+                                  <label for="{{ match.score_form.game_3_team_one.id_for_label }}">Team A</label>
+                                  {{ match.score_form.game_3_team_one }}
+                                  {{ match.score_form.game_3_team_one.errors }}
+                                </div>
+                                <span class="score-divider" aria-hidden="true">:</span>
+                                <div class="score-entry">
+                                  <label for="{{ match.score_form.game_3_team_two.id_for_label }}">Team B</label>
+                                  {{ match.score_form.game_3_team_two }}
+                                  {{ match.score_form.game_3_team_two.errors }}
+                                </div>
+                              </div>
+                            </fieldset>
+                          </div>
+                          <button class="button button-primary" type="submit">
+                            {% if match.scores %}Update result{% else %}Save result{% endif %}
+                          </button>
+                        </form>
+                      </details>
+                    </section>
+                  {% endfor %}
+                </div>
+              </section>
+            {% endfor %}
+          </article>
+        {% endfor %}
+      </section>
+    {% endif %}
+  </main>
+</body>
+</html>

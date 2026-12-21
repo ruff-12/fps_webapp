@@ -1,0 +1,41 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Badminton tools for hobby players, from random doubles draws to round-robin tournaments.">
+  <title>FPS Badminton</title>
+  <link rel="stylesheet" href="{% static 'matches/style.css' %}">
+</head>
+<body>
+  <main class="page-shell">
+    <header class="site-header home-header">
+      <p class="eyebrow">WELCOME TO</p>
+      <h1>FPS Badminton</h1>
+      <p class="home-description">
+        Tools for hobby-badminton players, from quick doubles draws to full round-robin tournaments.
+      </p>
+    </header>
+
+    <section class="home-tool-options" aria-label="Choose a badminton tool">
+      <article class="match-card home-tool-card">
+        <p class="eyebrow">QUICK PLAY</p>
+        <h2>Random Doubles</h2>
+        <p>
+          Add your players, shuffle them into doubles matches, and see who is waiting to play.
+        </p>
+        <a class="button button-primary" href="{% url 'draw_doubles' %}">Open Random Doubles</a>
+      </article>
+      <article class="match-card home-tool-card">
+        <p class="eyebrow">TOURNAMENT PLAY</p>
+        <h2>Doubles Round-Robin Tournament</h2>
+        <p>
+          Set up teams, schedule every team against the others, and follow scores and standings.
+        </p>
+        <a class="button button-primary" href="{% url 'round_robin' %}">Open Tournament</a>
+      </article>
+    </section>
+  </main>
+</body>
+</html>
